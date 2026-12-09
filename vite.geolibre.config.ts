@@ -7,10 +7,10 @@ import { nativeSpatialitePlugin } from "./build/native-spatialite-plugin.ts";
 
 export default defineConfig({
   publicDir: false,
-  plugins: [inlineSqlWasmPlugin(), nativeSpatialitePlugin()],
+  plugins: [inlineSqlWasmPlugin(), nativeSpatialitePlugin({ runtime: "asset" })],
   worker: {
     format: "es",
-    plugins: () => [nativeSpatialitePlugin()],
+    plugins: () => [nativeSpatialitePlugin({ runtime: "none" })],
   },
   build: {
     target: "es2022",

@@ -7,7 +7,7 @@
   "description": "Open and map SpatiaLite databases with offline SQLite and a documented subset of spatial SQL functions.",
   "homepage": "https://outerloop.io",
   "author": "Outer Loop Consulting",
-  "geolibre": ">=0.2.0",
+  "geolibre": ">=3.8.0",
   "capabilities": ["right-panel", "native-layers", "map-access"],
   "license": "LGPL-2.1-or-later"
 }

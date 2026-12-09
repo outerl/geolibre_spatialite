@@ -4,7 +4,7 @@ import { inlineSqlWasmPlugin } from "./build/inline-sql-wasm-plugin.ts";
 import { nativeSpatialitePlugin } from "./build/native-spatialite-plugin.ts";
 
 export default defineConfig({
-  plugins: [inlineSqlWasmPlugin(), nativeSpatialitePlugin({ testFallback: true })],
+  plugins: [inlineSqlWasmPlugin(), nativeSpatialitePlugin({ runtime: "none" })],
   test: {
     include: ["tests/**/*.test.ts"],
     environment: "jsdom",

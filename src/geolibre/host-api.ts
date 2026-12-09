@@ -94,6 +94,10 @@ export interface GeoLibreAppAPI {
   registerService?: (name: string, service: unknown) => void | (() => void);
   unregisterService?: (name: string) => void;
   getService?: (name: string) => unknown;
+  /** URL of a file in a URL-installed plugin's bundle; null for one installed from the desktop filesystem. */
+  resolvePluginAssetUrl?: (pluginId: string, relativePath: string) => string | null;
+  /** Bytes of a file in the plugin's bundle; null where the host keeps only the entry and style. */
+  readPluginAsset?: (pluginId: string, relativePath: string) => Promise<Uint8Array | null>;
 }
 
 export interface GeoLibrePlugin {

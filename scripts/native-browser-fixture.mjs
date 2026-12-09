@@ -27,6 +27,7 @@ async function getService() {
       registerRightPanel: () => () => {},
       registerToolbarMenu: () => () => {},
       registerService: () => () => {},
+      resolvePluginAssetUrl: (id, path) => (id === plugin.id ? `/${path}` : null),
     };
     if (!plugin.activate(app)) throw new Error("The packaged GeoLibre plugin did not activate.");
     const service = window.geolibreSpatialite;

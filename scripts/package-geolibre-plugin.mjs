@@ -31,6 +31,7 @@ const outputPath = join(distDir, `${manifest.id}-${manifest.version}.zip`);
 const entries = [
   ["plugin.json", generatedManifestPath],
   [manifest.entry, join(bundleDir, manifest.entry)],
+  ["dist/spatialite.js", join(distDir, "spatialite.js")],
 ];
 
 if (manifest.style) entries.push([manifest.style, join(bundleDir, manifest.style)]);

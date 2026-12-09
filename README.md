@@ -2,7 +2,7 @@
 
 An offline GeoLibre plugin for opening SQLite/SpatiaLite files, running spatial SQL, and adding selected tables to the map.
 
-Production builds bundle upstream **libspatialite 5.1.0**, **GEOS 3.12.2**, **PROJ 9.4.1**, and **SQLite 3.46.1**, compiled with Emscripten 3.1.64. The WebAssembly and PROJ database are embedded in the JavaScript module: the installed plugin makes no runtime requests for those resources.
+Production builds bundle upstream **libspatialite 5.1.0**, **GEOS 3.12.2**, **PROJ 9.4.1**, and **SQLite 3.46.1**, compiled with Emscripten 3.1.64. The WebAssembly and PROJ database are embedded in one JavaScript module. The npm library bundles it; the GeoLibre plugin ships it beside its entry as `dist/spatialite.js` and reads it from its own bundle when the first database opens, so GeoLibre starts without the 25 MB runtime. That read needs GeoLibre 3.8 or later and a plugin installed from its manifest URL or on GeoLibre Desktop: GeoLibre for the Web keeps only the entry and style of a ZIP installed from file.
 
 ## Build and validate
 
