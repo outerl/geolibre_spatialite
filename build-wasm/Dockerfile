@@ -15,8 +15,8 @@ RUN --mount=type=bind,source=.,target=/context \
     mkdir -p /dist/sources /dist/licenses /opt/wasm/lib/pkgconfig /opt/wasm/include && \
     if [ -d /context/src/wasm/sources ]; then cp -a /context/src/wasm/sources/. .; fi && \
     (test -s sqlite-amalgamation-${SQLITE_VER}.zip || wget -nv https://www.sqlite.org/2024/sqlite-amalgamation-${SQLITE_VER}.zip) && \
-    (test -s proj-${PROJ_VER}.tar.gz || wget -nv https://download.osgeo.org/proj/proj-${PROJ_VER}.tar.gz) && \
-    (test -s geos-${GEOS_VER}.tar.bz2 || wget -nv https://download.osgeo.org/geos/geos-${GEOS_VER}.tar.bz2) && \
+    (test -s proj-${PROJ_VER}.tar.gz || wget -nv https://github.com/OSGeo/PROJ/releases/download/${PROJ_VER}/proj-${PROJ_VER}.tar.gz) && \
+    (test -s geos-${GEOS_VER}.tar.bz2 || wget -nv https://github.com/libgeos/geos/releases/download/${GEOS_VER}/geos-${GEOS_VER}.tar.bz2) && \
     (test -s libspatialite-${SPATIALITE_VER}.tar.gz || wget -nv https://www.gaia-gis.it/gaia-sins/libspatialite-sources/libspatialite-${SPATIALITE_VER}.tar.gz) && \
     (test -s zlib-${ZLIB_VER}.tar.gz || wget -nv https://zlib.net/fossils/zlib-${ZLIB_VER}.tar.gz) && \
     cp *.zip *.tar.gz *.tar.bz2 /dist/sources/ && \
