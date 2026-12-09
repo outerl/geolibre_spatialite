@@ -15,6 +15,7 @@ import {
   validSpatialIndexObject,
 } from "./feature-read-plan.js";
 import { quoteIdentifier } from "./spatial-index.js";
+import { nativeSpatialiteModuleUrl } from "./sqlite-engine.js";
 import type { PagedCursorBatch, PagedFileStats } from "./readonly-worker-database.js";
 
 export interface PagedOpenOptions {
@@ -125,7 +126,7 @@ export class PagedSpatialiteConnection {
     const abort = (): void => { connection.terminate(asAbortError(options.signal as AbortSignal)); };
     options.signal?.addEventListener("abort", abort, { once: true });
     try {
-      await connection.request({ type: "open", blob, cacheMiB });
+      await connection.request({ type: "open", blob, cacheMiB, moduleUrl: await nativeSpatialiteModuleUrl() });
       if (options.signal?.aborted) throw asAbortError(options.signal);
       if (connection.state === "closed") throw connection.terminationError ?? new Error("Paged database opening was cancelled.");
       connection.openElapsedMs = performance.now() - started;

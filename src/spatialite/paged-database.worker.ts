@@ -3,10 +3,10 @@
 
 import nativeFactory from "virtual:spatialite-native";
 import { NativeCReadOnlyDatabase, type PagedCursorBatch, type PagedFileStats } from "./readonly-worker-database.js";
-import type { SpatialiteWasmModule, SqlValue } from "./c-wasm-adapter.js";
+import { importNativeFactory, type SpatialiteWasmModule, type SqlValue } from "./c-wasm-adapter.js";
 
 type WorkerRequest =
-  | { id: number; type: "open"; blob: Blob; cacheMiB: number }
+  | { id: number; type: "open"; blob: Blob; cacheMiB: number; moduleUrl: string | null }
   | { id: number; type: "query"; sql: string; params: SqlValue[]; maxRows: number; maxBytes: number }
   | { id: number; type: "cursor-start"; sql: string; params: SqlValue[] }
   | { id: number; type: "cursor-next"; cursorId: number; batchSize: number; maxBytes: number }
@@ -65,7 +65,8 @@ function installReadMeter(blob: Blob): { stats: PagedFileStats; restore: () => v
 }
 
 async function openDatabase(request: Extract<WorkerRequest, { type: "open" }>): Promise<void> {
-  const factory: (() => Promise<SpatialiteWasmModule>) | null = nativeFactory;
+  const { moduleUrl } = request;
+  const factory: (() => Promise<SpatialiteWasmModule>) | null = nativeFactory ?? (moduleUrl === null ? null : async () => (await importNativeFactory(moduleUrl))());
   if (factory === null) throw new Error("Native SpatiaLite is unavailable; paged file reads require the compiled native runtime.");
   if (!(request.blob instanceof Blob)) throw new Error("openFile expects a Blob or File.");
   const meter = installReadMeter(request.blob);

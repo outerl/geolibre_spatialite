@@ -25,6 +25,11 @@ export interface IDatabaseBackend {
   hasProj?(): boolean;
 }
 
+/** The factory a native runtime ES module exports. */
+export async function importNativeFactory(url: string): Promise<() => Promise<SpatialiteWasmModule>> {
+  return ((await import(/* @vite-ignore */ url)) as { default: () => Promise<SpatialiteWasmModule> }).default;
+}
+
 /** The native build uses wasm32 pointers and -sWASM_BIGINT=1 for SQLite i64s. */
 export interface SpatialiteWasmModule {
   HEAPU8: Uint8Array;

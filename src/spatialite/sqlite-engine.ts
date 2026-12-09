@@ -10,6 +10,7 @@ import { PLUGIN_VERSION } from "../version.js";
 import {
   type IDatabaseBackend,
   type IStatementBackend,
+  importNativeFactory,
   NativeCDatabase,
   type SpatialiteWasmModule,
   type SqlValue,
@@ -19,6 +20,7 @@ let sqlJsPromise: Promise<SqlJsStatic> | null = null;
 let nativeWasmFactory: (() => Promise<SpatialiteWasmModule>) | null = bundledNativeFactory;
 let nativeWasmModulePromise: Promise<SpatialiteWasmModule> | null = null;
 let loadedNativeModule: SpatialiteWasmModule | null = null;
+let nativeModuleUrl: (() => Promise<string>) | null = null;
 
 function decodeInlineWasm(base64: string): ArrayBuffer {
   const binary = atob(base64);
@@ -45,6 +47,26 @@ export function registerNativeSpatialiteFactory(factory: (() => Promise<Spatiali
   nativeWasmFactory = factory;
   nativeWasmModulePromise = null;
   loadedNativeModule = null;
+  nativeModuleUrl = null;
+}
+
+/**
+ * Loads native SpatiaLite on first use from the ES module at the URL `url` resolves to, in the page and in paged-read
+ * workers, so a bundle need not carry the runtime.
+ */
+export function registerNativeSpatialiteModule(url: (() => Promise<string>) | null): void {
+  let pending: Promise<string> | null = null;
+  const load = url && ((): Promise<string> => pending ??= url().catch((error: unknown) => {
+    pending = null;
+    throw error;
+  }));
+  registerNativeSpatialiteFactory(load && (async () => (await importNativeFactory(await load()))()));
+  nativeModuleUrl = load;
+}
+
+/** The native runtime module's URL, when it is loaded from one rather than bundled. */
+export function nativeSpatialiteModuleUrl(): Promise<string | null> {
+  return nativeModuleUrl?.() ?? Promise.resolve(null);
 }
 
 export function getLoadedSpatialiteVersion(): string {

@@ -12,6 +12,7 @@ const bundle = packaged ? "index.js" : "geolibre-spatialite.js";
 const paths = new Map([
   [`/dist/${bundle}`, join(root, packaged ? "geolibre-plugin/dist" : "dist", bundle)],
   ["/scripts/native-browser-fixture.mjs", join(root, "scripts/native-browser-fixture.mjs")],
+  ...(packaged ? [["/dist/spatialite.js", join(root, "geolibre-plugin/dist/spatialite.js")]] : []),
 ]);
 const contents = new Map(await Promise.all([...paths].map(async ([route, file]) => [route, await readFile(file)])));
 const unexpected = [];
@@ -23,8 +24,9 @@ const server = createServer((request, response) => {
       "Content-Type": "text/html",
       "Cache-Control": "no-store",
       // Blob workers inherit this policy: native runtime resources must be
-      // embedded, with no fetch/XHR connections on the page or in its workers.
-      "Content-Security-Policy": "default-src 'none'; script-src 'self' blob: data: 'unsafe-eval'; worker-src blob: data:; connect-src 'none'; style-src 'self' 'unsafe-inline'",
+      // embedded, with no fetch/XHR connections on the page or in its workers
+      // beyond the packaged plugin reading its own runtime file.
+      "Content-Security-Policy": `default-src 'none'; script-src 'self' blob: data: 'unsafe-eval'; worker-src blob: data:; connect-src ${packaged ? "'self'" : "'none'"}; style-src 'self' 'unsafe-inline'`,
     });
     response.end('<!doctype html><div id="panel"></div><script type="module" src="/scripts/native-browser-fixture.mjs"></script>');
   } else if (contents.has(url.pathname)) {

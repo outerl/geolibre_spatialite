@@ -46,7 +46,7 @@ assert.equal(offset, end, "Unexpected central directory length");
 const manifest = JSON.parse(files.get("plugin.json").toString("utf8"));
 assert.equal(manifest.id, pkg.name);
 assert.equal(manifest.version, pkg.version);
-for (const required of [manifest.entry, manifest.style, "LICENSE", "THIRD_PARTY_NOTICES.md", "DEPENDENCIES.json", "NATIVE_BUILD_INFO.json", "licenses/libspatialite.txt", "licenses/geos.txt", "licenses/proj.txt", "source/src/wasm/build-info.json", "source/src/wasm/spatialite.js", "source/src/wasm/proj.db", "source/package-lock.json", "source/src/geolibre.ts", "source/build/inline-sql-wasm-plugin.ts"]) {
+for (const required of [manifest.entry, manifest.style, "dist/spatialite.js", "LICENSE", "THIRD_PARTY_NOTICES.md", "DEPENDENCIES.json", "NATIVE_BUILD_INFO.json", "licenses/libspatialite.txt", "licenses/geos.txt", "licenses/proj.txt", "source/src/wasm/build-info.json", "source/src/wasm/spatialite.js", "source/src/wasm/proj.db", "source/package-lock.json", "source/src/geolibre.ts", "source/build/inline-sql-wasm-plugin.ts"]) {
   assert(files.has(required), `Missing package file: ${required}`);
 }
 
@@ -54,18 +54,22 @@ for (const required of [manifest.entry, manifest.style, "LICENSE", "THIRD_PARTY_
 // the public service offline. This catches broken exports and external assets.
 const dom = new JSDOM("<!doctype html><div id='panel'></div>", { url: "https://geolibre.invalid" });
 const original = new Map(["window", "document", "CustomEvent", "fetch"].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+const createObjectURL = URL.createObjectURL;
 let db;
 let plugin;
 const app = {
   addGeoJsonLayer: () => "layer-1",
   registerRightPanel: (panel) => { panel.render(dom.window.document.getElementById("panel")); return () => {}; },
   registerToolbarMenu: () => () => {},
+  readPluginAsset: async (id, path) => (id === manifest.id ? files.get(path) ?? null : null),
 };
 try {
   globalThis.window = dom.window;
   globalThis.document = dom.window.document;
   globalThis.CustomEvent = dom.window.CustomEvent;
   globalThis.fetch = () => { throw new Error("Unexpected network request in offline package"); };
+  // Node cannot import blob: URLs; hand the plugin the runtime it read from the ZIP as a data: URL instead.
+  URL.createObjectURL = () => `data:text/javascript;base64,${files.get("dist/spatialite.js").toString("base64")}`;
   ({ default: plugin } = await import(`data:text/javascript;base64,${files.get(manifest.entry).toString("base64")}`));
   assert.equal(plugin.version, pkg.version);
   assert.equal(plugin.activate(app), true);
@@ -89,6 +93,7 @@ try {
 } finally {
   db?.close();
   plugin?.deactivate(app);
+  URL.createObjectURL = createObjectURL;
   for (const [key, descriptor] of original) {
     if (descriptor) Object.defineProperty(globalThis, key, descriptor);
     else delete globalThis[key];
