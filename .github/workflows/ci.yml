@@ -21,10 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -57,10 +57,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
@@ -69,7 +69,7 @@ jobs:
         run: npm ci
 
       - name: Download tested native runtime and corresponding sources
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: spatialite-native-${{ github.sha }}
           path: src/wasm
@@ -102,10 +102,10 @@ jobs:
           - macos-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -114,7 +114,7 @@ jobs:
         run: npm ci
 
       - name: Download tested native runtime and corresponding sources
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: spatialite-native-${{ github.sha }}
           path: src/wasm
@@ -131,7 +131,7 @@ jobs:
 
       - name: Upload plugin archive and checksum artifact
         if: matrix.os == 'ubuntu-latest' && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: geolibre-spatialite-${{ github.sha }}
           path: |
@@ -149,7 +149,7 @@ jobs:
       contents: read
     steps:
       - name: Dispatch plugin update event
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           GEO_SITE_DISPATCH_TOKEN: ${{ secrets.GEO_SITE_DISPATCH_TOKEN }}
         with:
