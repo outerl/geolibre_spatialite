@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+name: Registry update
+
+# Every week, compares this plugin's latest release with its entry in the GeoLibre plugin registry and, when the
+# release is newer, opens a draft pull request there that moves the entry to it. The draft waits for someone to test
+# the release and fill in the registry's checklist.
+#
+# Needs the REGISTRY_PR_TOKEN secret: a classic token with the public_repo scope, from an account that can push to
+# outerl/geolibre-plugins (the fork the pull request branch lives in).
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: registry-update
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  update:
+    name: Update the registry entry
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.REGISTRY_PR_TOKEN }}
+      REGISTRY: opengeos/geolibre-plugins
+      FORK: outerl/geolibre-plugins
+      PLUGIN: geolibre-spatialite
+      BRANCH: update-geolibre-spatialite
+    steps:
+      - name: Open or update the registry pull request
+        run: |
+          raw=(-H 'Accept: application/vnd.github.raw+json')
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          version=${tag#v}
+          listed=$(gh api "${raw[@]}" "repos/$REGISTRY/contents/registry/$PLUGIN.json" | jq -r .version)
+          if [ "$listed" = "$version" ] || [ "$(printf '%s\n%s\n' "$listed" "$version" | sort -V | tail -n1)" != "$version" ]; then
+            echo "The registry lists $PLUGIN $listed, and the latest release is $tag: nothing to update." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          title="Update $PLUGIN to $version"
+          open=$(gh pr list --repo "$REGISTRY" --head "$BRANCH" --state open --json number,title -q '.[] | "\(.number)\t\(.title)"')
+          if [ "${open#*$'\t'}" = "$title" ]; then
+            echo "The pull request to move $PLUGIN to $version is already open." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$PLUGIN-$version.zip"
+          checksum=$(gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$PLUGIN-$version.zip.sha256.json" --output - | jq -r .sha256)
+          manifest=$(gh api "${raw[@]}" "repos/$GITHUB_REPOSITORY/contents/geolibre-plugin/plugin.json?ref=$tag")
+          [ "$(jq -r .version <<< "$manifest")" = "$version" ] || { echo "::error::plugin.json at $tag is not version $version."; exit 1; }
+          minimum=$(jq -r '.geolibre | ltrimstr(">=")' <<< "$manifest")
+
+          gh repo clone "$REGISTRY" registry
+          cd registry
+          git switch -c "$BRANCH"
+          # Replace the values in place, so the entry keeps its formatting and the diff shows only what changed.
+          node - "registry/$PLUGIN.json" "$version" "$url" "$checksum" "$minimum" <<'EOF'
+          const assert = require('node:assert');
+          const fs = require('node:fs');
+          const [file, version, url, sha256, minGeoLibreVersion] = process.argv.slice(2);
+          const text = fs.readFileSync(file, 'utf8');
+          const entry = JSON.parse(text);
+          const set = (current, key, from, to) => current.replace(`"${key}": ${JSON.stringify(from)}`, `"${key}": ${JSON.stringify(to)}`);
+          const updated = [
+            ['version', entry.version, version],
+            ['url', entry.source.url, url],
+            ['sha256', entry.source.sha256, sha256],
+            ['minGeoLibreVersion', entry.minGeoLibreVersion, minGeoLibreVersion],
+          ].reduce((current, [key, from, to]) => set(current, key, from, to), text);
+          const result = JSON.parse(updated);
+          assert.deepEqual([result.version, result.source.url, result.source.sha256, result.minGeoLibreVersion], [version, url, sha256, minGeoLibreVersion]);
+          fs.writeFileSync(file, updated);
+          EOF
+
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qam "$title"
+          gh auth setup-git
+          git push --force "https://github.com/$FORK.git" "HEAD:refs/heads/$BRANCH"
+
+          body=$(cat <<EOF
+          ## What this changes
+
+          Updates **$(jq -r .name "registry/$PLUGIN.json")** (\`$PLUGIN\`) from $listed to $version ([release notes](https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag)). Only \`version\`, \`source\` and \`minGeoLibreVersion\` ($minimum) change. The SHA-256 is the one the release publishes with its zip.
+
+          Opened by the weekly registry check in $GITHUB_REPOSITORY.
+
+          $(sed -n '/^## Plugin checklist/,$p' .github/pull_request_template.md)
+          EOF
+          )
+          if [ -n "$open" ]; then
+            gh pr edit "${open%%$'\t'*}" --repo "$REGISTRY" --title "$title" --body "$body"
+            echo "Moved the open pull request to $PLUGIN $version." >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh pr create --repo "$REGISTRY" --base main --head "${FORK%%/*}:$BRANCH" --draft --title "$title" --body "$body"
+            echo "Opened a draft pull request to move $PLUGIN from $listed to $version." >> "$GITHUB_STEP_SUMMARY"
+          fi
